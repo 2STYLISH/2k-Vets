@@ -25,7 +25,7 @@ export default function DefaultWinButton({
     const winnerName = winnerId === homeTeamId ? homeTeamName : awayTeamName;
     const confirmed = await showConfirm(
       'Assign Default Win',
-      `Are you sure you want to assign a Default Win to ${winnerName}? This will instantly advance the bracket and update standings with a 1-0 win.`
+      `Are you sure you want to assign a Default Win to ${winnerName}? This will instantly advance the bracket and update standings with a 20-0 win.`
     );
     if (!confirmed) return;
 
@@ -69,7 +69,7 @@ export default function DefaultWinButton({
             </button>
             <h3 className="text-xl font-display text-white mb-2">Assign Default Win</h3>
             <p className="text-sm text-white/40 font-mono mb-6">
-              Select the team that will receive the default win (1-0 score). No player stats will be recorded.
+              Select the team that will receive the default win (20-0 score). No player stats will be recorded.
             </p>
             <div className="space-y-3">
               <button

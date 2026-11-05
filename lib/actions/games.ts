@@ -485,7 +485,7 @@ export async function markGameLive(scheduleId: string) {
 
 /**
  * ASSIGN DEFAULT WIN
- * Skips player stats, records a 1-0 win for the selected team, and
+ * Skips player stats, records a 20-0 win for the selected team, and
  * triggers the standard bracket advancement flow.
  */
 export async function assignDefaultWin(input: {
@@ -499,8 +499,8 @@ export async function assignDefaultWin(input: {
 
   const gameId = await ensureGameForSchedule(input.scheduleId);
 
-  const homeScore = input.winnerTeamId === input.homeTeamId ? 1 : 0;
-  const awayScore = input.winnerTeamId === input.awayTeamId ? 1 : 0;
+  const homeScore = input.winnerTeamId === input.homeTeamId ? 20 : 0;
+  const awayScore = input.winnerTeamId === input.awayTeamId ? 20 : 0;
 
   // Run the standard verification (will clear old stats if any, and advance bracket)
   // This automatically sets the schedule status to 'COMPLETED'.
