@@ -1,5 +1,6 @@
 import Link from '@/components/HiddenLink';
 import { createClient } from '@/lib/supabase/server';
+import { fetchAll } from '@/lib/supabase/fetch-all';
 import { averageStats } from '@/lib/stats';
 import type { PlayerGameStats } from '@/lib/types';
 import BackButton from '@/components/BackButton';
@@ -36,11 +37,13 @@ export default async function AdminStatsPage({ searchParams }: { searchParams: {
     .eq('tournament_id', activeTournament);
 
   // Admins see ALL stats (RLS allows admin to see unverified too)
-  const { data: allStats } = await supabase
+  const allStats = await fetchAll<any>((from, to) => supabase
     .from('player_game_stats')
     .select(
-      'player_id, team_id, pts, reb, ast, stl, blk, fgm, fga, tpm, tpa, ftm, fta, turnovers, did_not_play, is_verified, game:games!player_game_stats_game_id_fkey(id, home_team_id, away_team_id, home_score, away_score, status, schedule:schedules(tournament_id))'
-    );
+      'id, player_id, team_id, pts, reb, ast, stl, blk, fgm, fga, tpm, tpa, ftm, fta, turnovers, did_not_play, is_verified, game:games!player_game_stats_game_id_fkey(id, home_team_id, away_team_id, home_score, away_score, status, schedule:schedules(tournament_id))'
+    )
+    .order('id')
+    .range(from, to));
 
   const tournamentStats = (allStats ?? []).filter((s: any) => s.game?.schedule?.tournament_id === activeTournament);
 

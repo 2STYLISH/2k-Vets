@@ -1,5 +1,6 @@
 export const dynamic = 'force-dynamic';
 import { createClient } from '@/lib/supabase/server';
+import { fetchAll } from '@/lib/supabase/fetch-all';
 import Link from '@/components/HiddenLink';
 import BracketTree from '@/components/BracketTree';
 import StandingsTable from '@/components/StandingsTable';
@@ -60,11 +61,13 @@ export default async function TournamentDashboard({ params, searchParams }: { pa
   // ── Player Stats ─────────────────────────────────────────────────────────────
   const { data: players } = await supabase.from('players').select('id, gamertag, position, slug, photo_path');
 
-  const { data: statsRaw } = await supabase
+  const statsRaw = await fetchAll<any>((from, to) => supabase
     .from('player_game_stats')
     .select('id, game_id, player_id, team_id, position, pts, reb, ast, stl, blk, fgm, fga, tpm, tpa, ftm, fta, turnovers, did_not_play, is_verified, game:games!player_game_stats_game_id_fkey(home_team_id, away_team_id, home_score, away_score, schedule:schedules(tournament_id, game_type))')
     .eq('is_verified', true)
-    .eq('did_not_play', false);
+    .eq('did_not_play', false)
+    .order('id')
+    .range(from, to));
 
   const tourneyStats = (statsRaw ?? []).filter((s: any) => s.game?.schedule?.tournament_id === tournament.id && s.game?.schedule?.game_type === gameType);
 

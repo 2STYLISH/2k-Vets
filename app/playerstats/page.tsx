@@ -1,5 +1,6 @@
 import Link from '@/components/HiddenLink';
 import { createClient } from '@/lib/supabase/server';
+import { fetchAll } from '@/lib/supabase/fetch-all';
 import { averageStats } from '@/lib/stats';
 import type { PlayerGameStats } from '@/lib/types';
 import { slugify } from '@/lib/format';
@@ -120,11 +121,13 @@ export default async function StatsPage({ searchParams }: { searchParams: { tab?
     .select('id, gamertag, position, slug, photo_path');
 
   if (activeTab === 'all' || activeTab === 'compare') {
-    const { data: allStatsRaw } = await supabase
+    const allStatsRaw = await fetchAll<any>((from, to) => supabase
       .from('player_game_stats')
       .select('id, game_id, player_id, team_id, position, pts, reb, ast, stl, blk, fgm, fga, tpm, tpa, ftm, fta, turnovers, did_not_play, is_verified, game:games!player_game_stats_game_id_fkey(home_team_id, away_team_id, home_score, away_score, schedule:schedules(game_type))')
       .eq('is_verified', true)
-      .eq('did_not_play', false);
+      .eq('did_not_play', false)
+      .order('id')
+      .range(from, to));
 
     const allStats = (allStatsRaw ?? []).filter((s: any) => s.game?.schedule?.game_type === gameType);
 
@@ -232,11 +235,13 @@ export default async function StatsPage({ searchParams }: { searchParams: { tab?
     .select('team_id, player_id, team:teams(id, name)')
     .eq('tournament_id', activeTournamentId);
 
-  const { data: tourneyStatsRaw } = await supabase
+  const tourneyStatsRaw = await fetchAll<any>((from, to) => supabase
     .from('player_game_stats')
     .select('id, game_id, player_id, team_id, position, pts, reb, ast, stl, blk, fgm, fga, tpm, tpa, ftm, fta, turnovers, did_not_play, is_verified, game:games!player_game_stats_game_id_fkey(home_team_id, away_team_id, home_score, away_score, schedule:schedules(tournament_id, game_type))')
     .eq('is_verified', true)
-    .eq('did_not_play', false);
+    .eq('did_not_play', false)
+    .order('id')
+    .range(from, to));
 
   const filteredStats = (tourneyStatsRaw ?? []).filter((s: any) => s.game?.schedule?.tournament_id === activeTournamentId && s.game?.schedule?.game_type === gameType);
 

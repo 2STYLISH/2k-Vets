@@ -1,5 +1,6 @@
 import { slugify } from '@/lib/format';
 import { createClient } from '@/lib/supabase/server';
+import { fetchAll } from '@/lib/supabase/fetch-all';
 import { notFound } from 'next/navigation';
 import Link from '@/components/HiddenLink';
 import BackButton from '@/components/BackButton';
@@ -87,11 +88,13 @@ export default async function TeamProfilePage({ params, searchParams }: { params
     .limit(20);
 
   // 6. Get player stats for this team (gets all stats, even for traded players)
-  const { data: playerStats } = await supabase
+  const playerStats = await fetchAll<any>((from, to) => supabase
     .from('player_game_stats')
     .select('id, game_id, player_id, pts, reb, ast, stl, blk, fgm, fga, tpm, tpa, ftm, fta, turnovers, did_not_play, is_verified, team_id, player:players(id, gamertag, slug, position, photo_path), game:games!player_game_stats_game_id_fkey(home_team_id, away_team_id, home_score, away_score, schedule:schedules(tournament_id, game_type))')
     .in('team_id', teamIds)
-    .eq('is_verified', true);
+    .eq('is_verified', true)
+    .order('id')
+    .range(from, to));
 
   // Build tournament history
   const tournamentHistory = teams.map(team => {

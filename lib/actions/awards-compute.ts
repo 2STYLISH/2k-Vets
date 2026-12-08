@@ -1,6 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { fetchAll } from '@/lib/supabase/fetch-all';
 import { averageStats, computeImpactRating, AWARD_WEIGHTS } from '@/lib/stats';
 import type { AwardType, PlayerGameStats } from '@/lib/types';
 
@@ -30,13 +31,15 @@ export async function recomputeAwardCandidates(): Promise<void> {
   if (!tournaments || tournaments.length === 0) return;
 
   // Fetch all verified stats for players in games linked to these tournaments
-  const { data: allStats } = await supabase
+  const allStats = await fetchAll<any>((from, to) => supabase
     .from('player_game_stats')
     .select(
       'id, game_id, player_id, team_id, pts, reb, ast, stl, blk, fgm, fga, tpm, tpa, ftm, fta, turnovers, did_not_play, is_verified, game:games!player_game_stats_game_id_fkey(id, home_team_id, away_team_id, home_score, away_score, schedule:schedules(tournament_id, game_type, round_label))'
     )
     .eq('is_verified', true)
-    .eq('did_not_play', false);
+    .eq('did_not_play', false)
+    .order('id')
+    .range(from, to));
 
   if (!allStats || allStats.length === 0) return;
 
