@@ -163,6 +163,47 @@ export default async function PlayerPage({ params, searchParams }: { params: { s
   const ftPct = overallAvg?.ftPct || 0;
   const topg = gamesPlayed > 0 ? (totalTov / gamesPlayed).toFixed(1) : 0;
 
+  // Advanced / milestone numbers
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const tsAttempts = totalFga + 0.44 * totalFta;
+  const tsPct = tsAttempts > 0 ? r1((totalPts / (2 * tsAttempts)) * 100) : 0;
+  const efgPct = totalFga > 0 ? r1(((totalFgm + 0.5 * totalTpm) / totalFga) * 100) : 0;
+  const astTo = totalTov > 0 ? (totalAst / totalTov).toFixed(2) : totalAst > 0 ? totalAst.toFixed(0) : '0';
+  let doubleDoubles = 0;
+  let tripleDoubles = 0;
+  let games20 = 0;
+  let games30 = 0;
+  for (const row of stats) {
+    const tens = [row.pts, row.reb, row.ast, row.stl, row.blk].filter((v: number) => (v || 0) >= 10).length;
+    if (tens >= 2) doubleDoubles++;
+    if (tens >= 3) tripleDoubles++;
+    if ((row.pts || 0) >= 20) games20++;
+    if ((row.pts || 0) >= 30) games30++;
+  }
+
+  // Season-by-season (per tournament) breakdown
+  const one = (v: any) => (Array.isArray(v) ? v[0] ?? null : v ?? null);
+  const seasonMap = new Map<string, { id: string; name: string; teamName: string; rows: any[]; wins: number; latest: string }>();
+  for (const row of stats) {
+    const g = one(row.game);
+    const s = one(g?.schedule);
+    const t = one(s?.tournament);
+    const key = t?.id ?? s?.tournament_id ?? 'unknown';
+    const isHome = g?.home_team_id === row.team_id;
+    const teamName = (isHome ? one(g?.home)?.name : one(g?.away)?.name) ?? '—';
+    if (!seasonMap.has(key)) seasonMap.set(key, { id: key, name: t?.name ?? 'Unknown Tournament', teamName, rows: [], wins: 0, latest: '' });
+    const entry = seasonMap.get(key)!;
+    entry.rows.push(row);
+    const my = isHome ? g?.home_score : g?.away_score;
+    const opp = isHome ? g?.away_score : g?.home_score;
+    if (my != null && opp != null && my > opp) entry.wins++;
+    const d = `${s?.scheduled_date ?? ''}T${s?.scheduled_time ?? ''}`;
+    if (d > entry.latest) entry.latest = d;
+  }
+  const seasons = Array.from(seasonMap.values())
+    .map(x => ({ ...x, avg: averageStats(x.rows, x.wins, x.rows.length) }))
+    .sort((a, b) => b.latest.localeCompare(a.latest));
+
   // Calculate Roles (Main/Secondary based on frequency)
   const posCounts: Record<string, number> = {};
   for (const row of stats) {
@@ -250,7 +291,7 @@ export default async function PlayerPage({ params, searchParams }: { params: { s
           </div>
 
           {/* Masthead Stats Ribbon */}
-          <div className="mt-8 pt-6 border-t border-white/10 grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-4 md:gap-6">
+          <div className="mt-8 pt-6 border-t border-white/10 grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-8 gap-4 md:gap-6">
             <div>
               <p className="text-[9px] font-mono text-white/40 uppercase tracking-widest mb-1">RECORD</p>
               <p className="text-xl sm:text-2xl font-mono text-flag-gold leading-none">{wins}-{losses}</p>
@@ -274,6 +315,16 @@ export default async function PlayerPage({ params, searchParams }: { params: { s
             <div>
               <p className="text-[9px] font-mono text-white/40 uppercase tracking-widest mb-1">RPG</p>
               <p className="text-xl sm:text-2xl font-mono text-white leading-none">{rpg}</p>
+              <p className="text-[9px] font-mono text-white/30 uppercase mt-1">CAREER</p>
+            </div>
+            <div>
+              <p className="text-[9px] font-mono text-white/40 uppercase tracking-widest mb-1">SPG</p>
+              <p className="text-xl sm:text-2xl font-mono text-white leading-none">{spg}</p>
+              <p className="text-[9px] font-mono text-white/30 uppercase mt-1">CAREER</p>
+            </div>
+            <div>
+              <p className="text-[9px] font-mono text-white/40 uppercase tracking-widest mb-1">BPG</p>
+              <p className="text-xl sm:text-2xl font-mono text-white leading-none">{bpg}</p>
               <p className="text-[9px] font-mono text-white/30 uppercase mt-1">CAREER</p>
             </div>
             <div>
@@ -316,7 +367,7 @@ export default async function PlayerPage({ params, searchParams }: { params: { s
               )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-white/10 border border-white/10 rounded-xl overflow-hidden mb-6">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-px bg-white/10 border border-white/10 rounded-xl overflow-hidden mb-6">
               <div className="bg-[#111827] p-4">
                 <p className="text-[9px] font-mono text-white/40 uppercase tracking-widest mb-1">GP</p>
                 <p className="text-xl font-mono text-flag-gold">{gamesPlayed}</p>
@@ -336,6 +387,11 @@ export default async function PlayerPage({ params, searchParams }: { params: { s
                 <p className="text-[9px] font-mono text-white/40 uppercase tracking-widest mb-1">APG</p>
                 <p className="text-xl font-mono text-white">{apg}</p>
                 <p className="text-[9px] font-mono text-white/30 mt-1">CREATION</p>
+              </div>
+              <div className="bg-[#111827] p-4">
+                <p className="text-[9px] font-mono text-white/40 uppercase tracking-widest mb-1">SPG</p>
+                <p className="text-xl font-mono text-white">{spg}</p>
+                <p className="text-[9px] font-mono text-white/30 mt-1">STEALS</p>
               </div>
 
               <div className="bg-[#111827] p-4">
@@ -357,6 +413,11 @@ export default async function PlayerPage({ params, searchParams }: { params: { s
                 <p className="text-[9px] font-mono text-white/40 uppercase tracking-widest mb-1">3P%</p>
                 <p className="text-xl font-mono text-white">{tpPct}%</p>
                 <p className="text-[9px] font-mono text-white/30 mt-1">{totalTpm}/{totalTpa}</p>
+              </div>
+              <div className="bg-[#111827] p-4">
+                <p className="text-[9px] font-mono text-white/40 uppercase tracking-widest mb-1">FT%</p>
+                <p className="text-xl font-mono text-white">{ftPct}%</p>
+                <p className="text-[9px] font-mono text-white/30 mt-1">{totalFtm}/{totalFta}</p>
               </div>
             </div>
 
@@ -389,20 +450,103 @@ export default async function PlayerPage({ params, searchParams }: { params: { s
                   <p className="text-xl font-mono text-white">{totalTov}</p>
                 </div>
                 <div className="bg-[#111827] p-4">
-                  <p className="text-[9px] font-mono text-white/40 uppercase mb-1 font-bold tracking-widest">FOUL</p>
-                  <p className="text-xl font-mono text-white">-</p>
-                </div>
-                <div className="bg-[#111827] p-4 col-span-2 sm:col-span-2">
                   <p className="text-[9px] font-mono text-white/40 uppercase mb-1 font-bold tracking-widest">FGM/FGA</p>
                   <p className="text-xl font-mono text-white">{totalFgm}/{totalFga}</p>
                 </div>
-                <div className="bg-[#111827] p-4 col-span-2 sm:col-span-1">
+                <div className="bg-[#111827] p-4">
                   <p className="text-[9px] font-mono text-white/40 uppercase mb-1 font-bold tracking-widest">3PM/3PA</p>
                   <p className="text-xl font-mono text-white">{totalTpm}/{totalTpa}</p>
                 </div>
+                <div className="bg-[#111827] p-4">
+                  <p className="text-[9px] font-mono text-white/40 uppercase mb-1 font-bold tracking-widest">FTM/FTA</p>
+                  <p className="text-xl font-mono text-white">{totalFtm}/{totalFta}</p>
+                </div>
+                <div className="bg-[#111827] p-4">
+                  <p className="text-[9px] font-mono text-white/40 uppercase mb-1 font-bold tracking-widest">MIN GAMES</p>
+                  <p className="text-xl font-mono text-white">{gamesPlayed}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6">
+              <p className="text-[10px] text-white/50 font-mono uppercase tracking-[0.1em] mb-4 font-bold">ADVANCED &amp; MILESTONES</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-px bg-white/10 border border-white/10 rounded-xl overflow-hidden">
+                <MiniStat label="TS%" value={`${tsPct}%`} sub="True shooting" />
+                <MiniStat label="eFG%" value={`${efgPct}%`} sub="Effective FG" />
+                <MiniStat label="AST/TO" value={astTo} sub="Ratio" />
+                <MiniStat label="Win %" value={`${winPct}%`} sub={`${wins}-${losses}`} />
+                <MiniStat label="Double-Doubles" value={doubleDoubles} gold={doubleDoubles > 0} />
+                <MiniStat label="Triple-Doubles" value={tripleDoubles} gold={tripleDoubles > 0} />
+                <MiniStat label="20+ PT Games" value={games20} />
+                <MiniStat label="30+ PT Games" value={games30} gold={games30 > 0} />
               </div>
             </div>
           </div>
+
+          {/* Season by Season */}
+          {seasons.length > 0 && (
+            <div className="surface-elevated rounded-xl p-8">
+              <p className="text-[10px] text-flag-gold font-mono uppercase tracking-[0.2em] mb-4 font-bold">BY TOURNAMENT</p>
+              <h2 className="text-2xl font-display text-white uppercase tracking-[0.1em] mb-6">SEASON BY SEASON</h2>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs font-mono whitespace-nowrap">
+                  <thead>
+                    <tr className="bg-[#1f2937] border-b border-white/10 text-white uppercase tracking-widest text-[10px]">
+                      <th className="text-left px-4 py-3">Tournament</th>
+                      <th className="px-2 py-3 text-right">GP</th>
+                      <th className="px-2 py-3 text-right">W-L</th>
+                      <th className="px-2 py-3 text-right">PPG</th>
+                      <th className="px-2 py-3 text-right">RPG</th>
+                      <th className="px-2 py-3 text-right">APG</th>
+                      <th className="px-2 py-3 text-right">SPG</th>
+                      <th className="px-2 py-3 text-right">BPG</th>
+                      <th className="px-2 py-3 text-right">TOV</th>
+                      <th className="px-2 py-3 text-right">FG%</th>
+                      <th className="px-2 py-3 text-right">3P%</th>
+                      <th className="px-2 py-3 text-right">FT%</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {seasons.map(s => (
+                      <tr key={s.id} className="border-b border-white/10 hover:bg-white/5 transition-colors">
+                        <td className="px-4 py-3">
+                          <Link href={`/tournaments/${s.id}`} className="text-white hover:text-flag-gold transition-colors">{s.name}</Link>
+                          <p className="text-[9px] text-white/30 uppercase">{s.teamName}</p>
+                        </td>
+                        <td className="px-2 py-3 text-right text-white/50">{s.avg.gamesPlayed}</td>
+                        <td className="px-2 py-3 text-right text-white/50">{s.wins}-{s.avg.gamesPlayed - s.wins}</td>
+                        <td className="px-2 py-3 text-right text-white font-semibold">{s.avg.ppg}</td>
+                        <td className="px-2 py-3 text-right text-white/70">{s.avg.rpg}</td>
+                        <td className="px-2 py-3 text-right text-white/70">{s.avg.apg}</td>
+                        <td className="px-2 py-3 text-right text-white/70">{s.avg.spg}</td>
+                        <td className="px-2 py-3 text-right text-white/70">{s.avg.bpg}</td>
+                        <td className="px-2 py-3 text-right text-white/50">{s.avg.topg}</td>
+                        <td className="px-2 py-3 text-right text-white/50">{s.avg.fgPct}%</td>
+                        <td className="px-2 py-3 text-right text-white/50">{s.avg.tpPct}%</td>
+                        <td className="px-2 py-3 text-right text-white/50">{s.avg.ftPct}%</td>
+                      </tr>
+                    ))}
+                    {seasons.length > 1 && overallAvg && (
+                      <tr className="bg-flag-gold/5 text-flag-gold">
+                        <td className="px-4 py-3 font-bold uppercase tracking-widest">Career</td>
+                        <td className="px-2 py-3 text-right">{gamesPlayed}</td>
+                        <td className="px-2 py-3 text-right">{wins}-{losses}</td>
+                        <td className="px-2 py-3 text-right font-semibold">{ppg}</td>
+                        <td className="px-2 py-3 text-right">{rpg}</td>
+                        <td className="px-2 py-3 text-right">{apg}</td>
+                        <td className="px-2 py-3 text-right">{spg}</td>
+                        <td className="px-2 py-3 text-right">{bpg}</td>
+                        <td className="px-2 py-3 text-right">{topg}</td>
+                        <td className="px-2 py-3 text-right">{fgPct}%</td>
+                        <td className="px-2 py-3 text-right">{tpPct}%</td>
+                        <td className="px-2 py-3 text-right">{ftPct}%</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
 
           {/* Peak Games */}
           <div className="surface-elevated rounded-xl p-8">
@@ -528,6 +672,16 @@ export default async function PlayerPage({ params, searchParams }: { params: { s
         </div>
 
       </div>
+    </div>
+  );
+}
+
+function MiniStat({ label, value, sub, gold }: { label: string; value: React.ReactNode; sub?: string; gold?: boolean }) {
+  return (
+    <div className="bg-[#111827] p-4">
+      <p className="text-[9px] font-mono text-white/40 uppercase mb-1 font-bold tracking-widest">{label}</p>
+      <p className={`text-xl font-mono ${gold ? 'text-flag-gold' : 'text-white'}`}>{value}</p>
+      {sub && <p className="text-[9px] font-mono text-white/30 mt-1 uppercase">{sub}</p>}
     </div>
   );
 }
